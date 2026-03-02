@@ -690,6 +690,7 @@ export const init: ModuleFn<SubAPI, SubState> = ({
         store.setState({ previewInitialized: true });
       } else {
         fullAPI.updateRef(ref.id, { previewInitialized: true });
+        store.setState({ previewInitialized: true });
       }
     },
 

@@ -758,7 +758,7 @@ describe('stories API', () => {
       const fullAPI = { updateRef: vi.fn() };
       const moduleArgs = createMockModuleArgs({ fullAPI });
       initStories(moduleArgs as unknown as ModuleArgs);
-      const { provider } = moduleArgs;
+      const { store, provider } = moduleArgs;
       provider.channel.emit(CURRENT_STORY_WAS_SET, { id: 'a--1' });
 
       getEventMetadata.mockReturnValueOnce({
@@ -774,6 +774,36 @@ describe('stories API', () => {
       expect(fullAPI.updateRef.mock.calls[0][1]).toEqual({
         previewInitialized: true,
       });
+      // Global state should also be set so components gating on
+      // useStorybookState().previewInitialized (e.g. Controls) can render
+      expect(store.getState().previewInitialized).toBe(true);
+    });
+    it('sets global previewInitialized in composition-only shell (no local stories)', async () => {
+      const fullAPI = { updateRef: vi.fn() };
+      const moduleArgs = createMockModuleArgs({ fullAPI });
+      initStories(moduleArgs as unknown as ModuleArgs);
+      const { store, provider } = moduleArgs;
+
+      // Verify initial state is not yet true
+      expect(store.getState().previewInitialized).toBeFalsy();
+
+      // Only a ref emits CURRENT_STORY_WAS_SET — no local story event
+      getEventMetadata.mockReturnValueOnce({
+        sourceType: 'external',
+        refId: 'refId',
+        source: '',
+        sourceLocation: '',
+        type: '',
+        ref: { id: 'refId', index: { 'a--1': { args: { a: 'b' } } } } as any,
+      });
+      provider.channel.emit(CURRENT_STORY_WAS_SET, { id: 'a--1' });
+
+      expect(fullAPI.updateRef).toHaveBeenCalledWith('refId', {
+        previewInitialized: true,
+      });
+      // In a composition-only shell, global previewInitialized must also be true
+      // so that Controls and other panels relying on useStorybookState() can render
+      expect(store.getState().previewInitialized).toBe(true);
     });
   });
 
@@ -1342,7 +1372,7 @@ describe('stories API', () => {
       const fullAPI = { updateRef: vi.fn() };
       const moduleArgs = createMockModuleArgs({ fullAPI });
       const { api } = initStories(moduleArgs as unknown as ModuleArgs);
-      const { provider } = moduleArgs;
+      const { store, provider } = moduleArgs;
 
       api.setIndex({ v: 5, entries: mockEntries });
 
@@ -1355,6 +1385,7 @@ describe('stories API', () => {
       expect(fullAPI.updateRef.mock.calls[0][1]).toEqual({
         previewInitialized: true,
       });
+      expect(store.getState().previewInitialized).toBe(true);
     });
   });
   describe('STORY_MISSING', () => {
@@ -1371,7 +1402,7 @@ describe('stories API', () => {
       const fullAPI = { updateRef: vi.fn() };
       const moduleArgs = createMockModuleArgs({ fullAPI });
       initStories(moduleArgs as unknown as ModuleArgs);
-      const { provider } = moduleArgs;
+      const { store, provider } = moduleArgs;
 
       getEventMetadata.mockReturnValueOnce({
         sourceType: 'external',
@@ -1382,6 +1413,7 @@ describe('stories API', () => {
       expect(fullAPI.updateRef.mock.calls[0][1]).toEqual({
         previewInitialized: true,
       });
+      expect(store.getState().previewInitialized).toBe(true);
     });
   });
   describe('v2 SET_STORIES event', () => {
