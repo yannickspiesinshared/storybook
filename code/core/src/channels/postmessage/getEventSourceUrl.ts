@@ -2,7 +2,7 @@ import { logger } from 'storybook/internal/client-logger';
 
 export const getEventSourceUrl = (event: MessageEvent) => {
   const frames: HTMLIFrameElement[] = Array.from(
-    document.querySelectorAll('iframe[data-is-storybook]')
+    document.querySelectorAll('iframe[data-is-storybook="true"]')
   );
   // try to find the originating iframe by matching it's contentWindow
   // This might not be cross-origin safe
@@ -22,18 +22,30 @@ export const getEventSourceUrl = (event: MessageEvent) => {
     }
 
     const src = element.getAttribute('src');
-    let origin;
 
+    if (!src) {
+      return false;
+    }
+
+    let iframeSrcUrl;
     try {
-      if (!src) {
-        return false;
-      }
-
-      ({ origin } = new URL(src, document.location.toString()));
+      iframeSrcUrl = new URL(src, document.location.toString());
     } catch (err) {
       return false;
     }
-    return origin === event.origin;
+
+    try {
+      const eventSourceOrigin = (event.source as Window).location.origin;
+      const eventSourcePathname = (event.source as Window).location.pathname;
+      return (
+        iframeSrcUrl.origin === eventSourceOrigin &&
+        iframeSrcUrl.pathname === eventSourcePathname
+      );
+    } catch (err) {
+      // Cross-origin: fall back to origin-only comparison
+    }
+
+    return iframeSrcUrl.origin === event.origin;
   });
 
   const src = frame?.getAttribute('src');
